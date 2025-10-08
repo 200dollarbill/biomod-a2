@@ -1,0 +1,257 @@
+unit Unit2;
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes, Vcl.Graphics,
+  Vcl.Controls, Vcl.Forms, Vcl.Dialogs, SDL_vector, SDL_matrix, SDL_rchart,
+  Vcl.StdCtrls, Vcl.Grids, Vcl.ComCtrls, System.StrUtils, Math;
+
+type
+  TForm2 = class(TForm)
+    RChart1: TRChart;
+    Matrix1: TMatrix;
+    OriginalSignalVector: TVector;
+    PageControl1: TPageControl;
+    TabSheet1: TTabSheet;
+    StringGrid1: TStringGrid;
+    StringGrid2: TStringGrid;
+    RChart2: TRChart;
+    GroupBox1: TGroupBox;
+    Button1: TButton;
+    GroupBox2: TGroupBox;
+    Button2: TButton;
+    Button3: TButton;
+    Button4: TButton;
+    Button5: TButton;
+    GroupBox3: TGroupBox;
+    ListBox1: TListBox;
+    ListBox2: TListBox;
+    OpenDialog1: TOpenDialog;
+    ErrorSignalVector: TVector;
+    CoefficientsVector: TVector;
+    RxxVector: TVector;
+    ReconstructedSignalVector: TVector;
+    Edit1: TEdit;
+    Edit3: TEdit;
+    procedure FormCreate(Sender: TObject);
+    procedure Button1Click(Sender: TObject);
+    procedure Button2Click(Sender: TObject);
+    procedure Button3Click(Sender: TObject);
+    procedure Button4Click(Sender: TObject);
+    procedure Button5Click(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  Form2: TForm2;
+
+implementation
+
+{$R *.dfm}
+
+procedure DisplayVector(aVector: TVector; aListBox: TListBox; const aPrefix: string = '');
+var
+  i: Integer;
+begin
+  aListBox.Clear;
+  for i := 0 to aVector.Length - 1 do
+  begin
+    aListBox.Items.Add(Format('%s[%d] = %f', [aPrefix, i, aVector.Values[i]]));
+  end;
+end;
+
+procedure DisplayMatrix(aMatrix: TMatrix; aGrid: TStringGrid);
+var
+  r, c: Integer;
+begin
+  aGrid.ColCount := aMatrix.Cols;
+  aGrid.RowCount := aMatrix.Rows;
+  for r := 0 to aMatrix.Rows - 1 do
+  begin
+    for c := 0 to aMatrix.Cols - 1 do
+    begin
+      aGrid.Cells[c, r] := FloatToStr(aMatrix.Values[c, r]);
+    end;
+  end;
+end;
+
+procedure TForm2.FormCreate(Sender: TObject);
+begin
+  Button2.Enabled := False;
+  Button3.Enabled := False;
+  Button4.Enabled := False;
+  Button5.Enabled := False;
+end;
+
+procedure TForm2.Button1Click(Sender: TObject);
+var
+  FileLines: TStringList;
+  i: Integer;
+  line, valStr: string;
+  delimiterPos: Integer;
+begin
+  if OpenDialog1.Execute then
+  begin
+    RChart1.Data.Clear; RChart2.Data.Clear; ListBox1.Clear; ListBox2.Clear;
+    StringGrid1.RowCount := 1; StringGrid1.ColCount := 1; StringGrid1.Cells[0, 0] := '';
+
+    FileLines := TStringList.Create;
+    try
+      FileLines.LoadFromFile(OpenDialog1.FileName);
+      OriginalSignalVector.Length := FileLines.Count;
+
+      for i := 0 to FileLines.Count - 1 do
+      begin
+        line := Trim(FileLines[i]);
+        delimiterPos := Pos(#9, line); if delimiterPos = 0 then delimiterPos := Pos(' ', line);
+
+        if delimiterPos > 0 then
+        begin
+          valStr := Trim(Copy(line, delimiterPos + 1, Length(line)));
+          OriginalSignalVector.Values[i] := StrToFloatDef(valStr, 0);
+        end;
+      end;
+
+      RChart1.Data.Add(OriginalSignalVector, 'Raw Signal');
+      RChart1.AutoZoom;
+
+      Button2.Enabled := True; Button3.Enabled := False; Button4.Enabled := False; Button5.Enabled := False;
+    finally
+      FileLines.Free;
+    end;
+  end;
+end;
+
+procedure TForm2.Button2Click(Sender: TObject);
+var
+  P, L, n: Integer;
+  sum: real;
+begin
+  if OriginalSignalVector.Length = 0 then Exit;
+  P := StrToIntDef(Edit1.Text, 4);
+  RxxVector.Length := P + 1;
+
+  for L := 0 to P do
+  begin
+    sum := 0.0;
+    for n := 0 to OriginalSignalVector.Length - 1 do
+    begin
+      if (n - L) >= 0 then
+      begin
+        sum := sum + OriginalSignalVector.Values[n] * OriginalSignalVector.Values[n - L];
+      end;
+    end;
+    RxxVector.Values[L] := sum;
+  end;
+
+  DisplayVector(RxxVector, ListBox1, 'Rxx');
+  Button3.Enabled := True;
+end;
+
+procedure TForm2.Button3Click(Sender: TObject);
+var
+  P, i, k: Integer;
+begin
+  if RxxVector.Length = 0 then Exit;
+  P := StrToIntDef(Edit1.Text, 4);
+  Matrix1.Size(P, P);
+
+  for i := 0 to P - 1 do
+  begin
+    for k := 0 to P - 1 do
+    begin
+      Matrix1.Values[k, i] := RxxVector.Values[abs(i - k)];
+    end;
+  end;
+
+  DisplayMatrix(Matrix1, StringGrid1);
+  Matrix1.Invert;
+  DisplayMatrix(Matrix1, StringGrid2);
+
+  Button4.Enabled := True;
+end;
+
+procedure TForm2.Button4Click(Sender: TObject);
+var
+  P, i, k: Integer;
+  HasilKaliMatrik: Double;
+  r_vec: TVector;
+begin
+  if Matrix1.IsEmpty then Exit;
+  P := StrToIntDef(Edit1.Text, 4);
+  CoefficientsVector.Length := P;
+  r_vec := TVector.Create(P);
+  try
+    for i := 0 to P - 1 do
+    begin
+      r_vec.Values[i] := RxxVector.Values[i + 1];
+    end;
+
+    for i := 0 to P - 1 do
+    begin
+      HasilKaliMatrik := 0;
+      for k := 0 to P - 1 do
+      begin
+        HasilKaliMatrik := HasilKaliMatrik + (Matrix1.Values[k, i] * r_vec.Values[k]);
+      end;
+      CoefficientsVector.Values[i] := HasilKaliMatrik;
+    end;
+
+    DisplayVector(CoefficientsVector, ListBox1, 'a');
+    Button5.Enabled := True;
+  finally
+    r_vec.Free;
+  end;
+end;
+
+procedure TForm2.Button5Click(Sender: TObject);
+var
+  P, i, k: Integer;
+  x_hat, sum_sq_err: Double;
+begin
+  if CoefficientsVector.Length = 0 then Exit;
+  P := StrToIntDef(Edit1.Text, 4);
+  ErrorSignalVector.Length := OriginalSignalVector.Length;
+  ReconstructedSignalVector.Length := OriginalSignalVector.Length;
+
+  for i := 0 to OriginalSignalVector.Length - 1 do
+  begin
+    x_hat := 0;
+    for k := 0 to P - 1 do
+    begin
+      if (i - (k + 1)) >= 0 then
+      begin
+        x_hat := x_hat + (CoefficientsVector.Values[k] * OriginalSignalVector.Values[i - (k + 1)]);
+      end;
+    end;
+    ErrorSignalVector.Values[i] := OriginalSignalVector.Values[i] - x_hat;
+  end;
+
+  for i := 0 to OriginalSignalVector.Length - 1 do
+  begin
+      ReconstructedSignalVector.Values[i] := OriginalSignalVector.Values[i] - ErrorSignalVector.Values[i];
+  end;
+
+  RChart2.Data.Clear;
+  RChart2.Data.Add(ReconstructedSignalVector, 'Reconstructed Signal');
+  RChart2.AutoZoom;
+  RChart1.Data.Add(ErrorSignalVector, 'Error Value');
+  RChart1.AutoZoom;
+  DisplayVector(ErrorSignalVector, ListBox2, 'e');
+
+  sum_sq_err := 0;
+  for i := 0 to OriginalSignalVector.Length - 1 do
+  begin
+    sum_sq_err := sum_sq_err + Sqr(OriginalSignalVector.Values[i] - ReconstructedSignalVector.Values[i]);
+  end;
+  if OriginalSignalVector.Length > 1 then
+  begin
+    Edit3.Text := FloatToStr(sum_sq_err / (OriginalSignalVector.Length - 1));
+  end;
+end;
+
+end.

@@ -1,0 +1,48 @@
+unit Unit2;
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes, Vcl.Graphics,
+  Vcl.Controls, Vcl.Forms, Vcl.Dialogs, SDL_vector, SDL_matrix, SDL_rchart,
+  Vcl.StdCtrls, Vcl.Grids, Vcl.ComCtrls, System.StrUtils, Math; // <-- Add these two;
+
+type
+  TForm2 = class(TForm)
+    RChart1: TRChart;
+    Matrix1: TMatrix;
+    OriginalSignalVector: TVector;
+    PageControl1: TPageControl;
+    TabSheet1: TTabSheet;
+    StringGrid1: TStringGrid;
+    StringGrid2: TStringGrid;
+    RChart2: TRChart;
+    GroupBox1: TGroupBox;
+    Button1: TButton;
+    GroupBox2: TGroupBox;
+    Button2: TButton;
+    Button3: TButton;
+    Button4: TButton;
+    Button5: TButton;
+    GroupBox3: TGroupBox;
+    ListBox1: TListBox;
+    ListBox2: TListBox;
+    OpenDialog1: TOpenDialog;
+    ErrorSignalVector: TVector;
+    CoefficientsVector: TVector;
+    RxxVector: TVector;
+    ReconstructedSignalVector: TVector;
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  Form2: TForm2;
+
+implementation
+
+{$R *.dfm}
+
+end.
