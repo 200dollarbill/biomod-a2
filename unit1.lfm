@@ -1,0 +1,7 @@
+object Form1: TForm1
+  Left = 308
+  Height = 672
+  Top = 32
+  Width = 1409
+  Caption = 'Form1'
+end
